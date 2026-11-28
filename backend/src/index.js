@@ -14,7 +14,9 @@ const aiRouter = require("./routes/aiChatting")
 // console.log("Hello")
 
 app.use(cors({
-    origin: "http://localhost:5173",
+    origin: ["http://localhost:5173",
+    "https://algonix-frontend-z5bc.onrender.com"
+    ],
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"]
