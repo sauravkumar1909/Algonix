@@ -1,4 +1,31 @@
 const generateCode = (code, language, input) => {
+    const declarations = language === 'c++' ? code.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '') : code;
+    if (/\bmain\s*\(/.test(declarations)) return code;
+
+    if (language === 'c++' && /\bnextGreaterElement\s*\(/.test(declarations)) {
+        const receiver = /\b(?:class|struct)\s+Solution\b/.test(declarations) ? 'Solution{}.' : '';
+        return `#include <bits/stdc++.h>
+using namespace std;
+${code}
+
+int main() {
+    int n;
+    if (!(cin >> n) || n < 0) return 1;
+    vector<int> nums(n);
+    for (int& value : nums) if (!(cin >> value)) return 1;
+    const auto result = ${receiver}nextGreaterElement(nums);
+    for (size_t i = 0; i < result.size(); ++i) {
+        if (i) cout << ' ';
+        cout << result[i];
+    }
+    cout << '\\n';
+}
+`;
+    }
+
+    if (!/\blongestSubarray\s*\(/.test(code) ||
+        /\b(?:process\.stdin|readline|readFileSync)\b/.test(code) ||
+        !/^\s*\{/.test(input)) return code;
 
     if (language === "javascript") {
 

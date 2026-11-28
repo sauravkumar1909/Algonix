@@ -37,26 +37,27 @@ const problemSchema = z.object({
   ).length(3, 'All three languages required')
 });
 
-function AdminPanel() {
+const languages = ['C++', 'Java', 'JavaScript'];
+
+function AdminPanel({ problem }) {
   const navigate = useNavigate();
   const {
     register,
     control,
     handleSubmit,
-    formState: { errors }
+    formState: { errors, isSubmitting }
   } = useForm({
     resolver: zodResolver(problemSchema),
     defaultValues: {
-      startCode: [
-        { language: 'C++', initialCode: '' },
-        { language: 'Java', initialCode: '' },
-        { language: 'JavaScript', initialCode: '' }
-      ],
-      referenceSolution: [
-        { language: 'C++', completeCode: '' },
-        { language: 'Java', completeCode: '' },
-        { language: 'JavaScript', completeCode: '' }
-      ]
+      ...problem,
+      startCode: languages.map(language => ({
+        language,
+        initialCode: problem?.startCode?.find(entry => entry?.language?.toLowerCase() === language.toLowerCase())?.initialCode ?? ''
+      })),
+      referenceSolution: languages.map(language => ({
+        language,
+        completeCode: problem?.referenceSolution?.find(entry => entry?.language?.toLowerCase() === language.toLowerCase())?.completeCode ?? ''
+      }))
     }
   });
 
@@ -80,17 +81,24 @@ function AdminPanel() {
 
   const onSubmit = async (data) => {
     try {
-      await axiosClient.post('/problem/create', data);
-      alert('Problem created successfully!');
-      navigate('/');
+      if (problem) {
+        await axiosClient.put(`/problem/update/${problem._id}`, data);
+        alert('Problem updated successfully!');
+        navigate('/admin/update');
+      } else {
+        await axiosClient.post('/problem/create', data);
+        alert('Problem created successfully!');
+        navigate('/');
+      }
     } catch (error) {
-      alert(`Error: ${error.response?.data?.message || error.message}`);
+      const response = error.response?.data;
+      alert(typeof response === 'string' ? response : response?.message || error.message);
     }
   };
 
   return (
     <div className="container mx-auto p-6">
-      <h1 className="text-3xl font-bold mb-6">Create New Problem</h1>
+      <h1 className="text-3xl font-bold mb-6">{problem ? 'Update Problem' : 'Create New Problem'}</h1>
       
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
         {/* Basic Information */}
@@ -185,16 +193,16 @@ function AdminPanel() {
                   </button>
                 </div>
                 
-                <input
+                <textarea
                   {...register(`visibleTestCases.${index}.input`)}
                   placeholder="Input"
-                  className="input input-bordered w-full"
+                  className="textarea textarea-bordered w-full"
                 />
                 
-                <input
+                <textarea
                   {...register(`visibleTestCases.${index}.output`)}
                   placeholder="Output"
-                  className="input input-bordered w-full"
+                  className="textarea textarea-bordered w-full"
                 />
                 
                 <textarea
@@ -231,16 +239,16 @@ function AdminPanel() {
                   </button>
                 </div>
                 
-                <input
+                <textarea
                   {...register(`hiddenTestCases.${index}.input`)}
                   placeholder="Input"
-                  className="input input-bordered w-full"
+                  className="textarea textarea-bordered w-full"
                 />
                 
-                <input
+                <textarea
                   {...register(`hiddenTestCases.${index}.output`)}
                   placeholder="Output"
-                  className="input input-bordered w-full"
+                  className="textarea textarea-bordered w-full"
                 />
               </div>
             ))}
@@ -252,10 +260,10 @@ function AdminPanel() {
           <h2 className="text-xl font-semibold mb-4">Code Templates</h2>
           
           <div className="space-y-6">
-            {[0, 1, 2].map((index) => (
-              <div key={index} className="space-y-2">
+            {languages.map((language, index) => (
+              <div key={language} className="space-y-2">
                 <h3 className="font-medium">
-                  {index === 0 ? 'C++' : index === 1 ? 'Java' : 'JavaScript'}
+                  {language}
                 </h3>
                 
                 <div className="form-control">
@@ -288,8 +296,11 @@ function AdminPanel() {
           </div>
         </div>
 
-        <button type="submit" className="btn btn-primary w-full">
-          Create Problem
+        {Object.keys(errors).length > 0 && (
+          <p role="alert" className="text-error">Complete all required fields, including a visible and hidden test case and code for each language.</p>
+        )}
+        <button type="submit" disabled={isSubmitting} className="btn btn-primary w-full">
+          {isSubmitting ? 'Saving…' : problem ? 'Save changes' : 'Create Problem'}
         </button>
       </form>
     </div>

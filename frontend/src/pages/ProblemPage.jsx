@@ -5,7 +5,6 @@ import { useParams } from 'react-router';
 import axiosClient from "../utils/axiosClient"
 import SubmissionHistory from "../components/SubmissionHistory"
 import ChatAi from '../components/ChatAi';
-import Editorial from '../components/Editorial';
 
 const langMap = {
         cpp: 'C++',
@@ -35,23 +34,9 @@ const ProblemPage = () => {
       setLoading(true);
       try {
         
-const response = await axiosClient.get(`/problem/problemById/${problemId}`);
-
-const problemData = response.data;
-
-console.log("PROBLEM DATA:", problemData);
-console.log("START CODE:", problemData.startCode);
-
-setProblem(problemData);
-
-const selectedCode =
-  problemData.startCode?.find(
-    sc => sc.language === langMap[selectedLanguage]
-  ) || problemData.startCode?.[0];
-
-setCode(selectedCode?.initialCode || '');
-
-setLoading(false);
+        const response = await axiosClient.get(`/problem/problemById/${problemId}`);
+        setProblem(response.data);
+        setLoading(false);
         
       } catch (error) {
         console.error('Error fetching problem:', error);
@@ -64,12 +49,12 @@ setLoading(false);
 
   // Update code when language changes
 useEffect(() => {
-  if (!problem?.startCode?.length) return;
+  if (!problem) return;
 
   const selectedCode =
-    problem.startCode.find(
-      sc => sc.language === langMap[selectedLanguage]
-    ) || problem.startCode[0];
+    problem.startCode?.find(
+      sc => sc.language?.toLowerCase() === langMap[selectedLanguage].toLowerCase()
+    );
 
   setCode(selectedCode?.initialCode || '');
 }, [selectedLanguage, problem]);
@@ -96,6 +81,9 @@ useEffect(() => {
         language: selectedLanguage
       });
 
+      if (!Array.isArray(response.data?.testCases)) {
+        throw new Error('The runner returned no test results.');
+      }
       setRunResult(response.data);
       setLoading(false);
       setActiveRightTab('testcase');
@@ -104,7 +92,10 @@ useEffect(() => {
       console.error('Error running code:', error);
       setRunResult({
         success: false,
-        error: 'Internal server error'
+        error: typeof error.response?.data === 'string'
+          ? error.response.data
+          : error.response?.data?.error || error.message || 'Could not run the code.',
+        testCases: []
       });
       setLoading(false);
       setActiveRightTab('testcase');
@@ -174,29 +165,23 @@ useEffect(() => {
 
   if (loading && !problem) {
     return (
-      <div className="flex justify-center items-center min-h-screen">
+      <div className="flex justify-center items-center min-h-[calc(100dvh-var(--nav-height))]">
         <span className="loading loading-spinner loading-lg"></span>
       </div>
     );
   }
 
   return (
-    <div className="h-screen flex bg-base-100">
+    <div className="problem-workspace"><style>{problemStyles}</style>
       {/* Left Panel */}
-      <div className="w-1/2 flex flex-col border-r border-base-300">
+      <div className="problem-panel">
         {/* Left Tabs */}
-        <div className="tabs tabs-bordered bg-base-200 px-4">
+        <div className="problem-tabs tabs">
           <button 
             className={`tab ${activeLeftTab === 'description' ? 'tab-active' : ''}`}
             onClick={() => setActiveLeftTab('description')}
           >
             Description
-          </button>
-          <button 
-            className={`tab ${activeLeftTab === 'editorial' ? 'tab-active' : ''}`}
-            onClick={() => setActiveLeftTab('editorial')}
-          >
-            Editorial
           </button>
           <button 
             className={`tab ${activeLeftTab === 'solutions' ? 'tab-active' : ''}`}
@@ -222,7 +207,7 @@ useEffect(() => {
         </div>
 
         {/* Left Content */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className={`flex-1 min-h-0 overflow-y-auto ${activeLeftTab === 'chatAI' ? '' : 'p-6'}`}>
           {problem && (
             <>
               {activeLeftTab === 'description' && (
@@ -259,14 +244,6 @@ useEffect(() => {
                 </div>
               )}
 
-              {activeLeftTab === 'editorial' && (
-                <div className="prose max-w-none">
-                  <h2 className="text-xl font-bold mb-4">Editorial</h2>
-                  <div className="whitespace-pre-wrap text-sm leading-relaxed">
-                    <Editorial secureUrl={problem.secureUrl} thumbnailUrl={problem.thumbnailUrl} duration={problem.duration}/>
-                  </div>
-                </div>
-              )}
 
               {activeLeftTab === 'solutions' && (
                 <div>
@@ -297,23 +274,18 @@ useEffect(() => {
                 </div>
               )}
 
-              {activeLeftTab === 'chatAI' && (
-                <div className="prose max-w-none">
-                  <h2 className="text-xl font-bold mb-4">CHAT with AI</h2>
-                  <div className="whitespace-pre-wrap text-sm leading-relaxed">
-                    <ChatAi problem={problem}></ChatAi>
-                  </div>
-                </div>
-              )}
+              <div hidden={activeLeftTab !== 'chatAI'} className="h-full">
+                <ChatAi key={problem._id} problem={problem} />
+              </div>
             </>
           )}
         </div>
       </div>
 
       {/* Right Panel */}
-      <div className="w-1/2 flex flex-col">
+      <div className="problem-panel">
         {/* Right Tabs */}
-        <div className="tabs tabs-bordered bg-base-200 px-4">
+        <div className="problem-tabs tabs">
           <button 
             className={`tab ${activeRightTab === 'code' ? 'tab-active' : ''}`}
             onClick={() => setActiveRightTab('code')}
@@ -335,9 +307,9 @@ useEffect(() => {
         </div>
 
         {/* Right Content */}
-        <div className="flex-1 flex flex-col">
+        <div className="flex-1 min-h-0 flex flex-col">
           {activeRightTab === 'code' && (
-            <div className="flex-1 flex flex-col">
+            <div className="flex-1 min-h-0 flex flex-col">
               {/* Language Selector */}
               <div className="flex justify-between items-center p-4 border-b border-base-300">
                 <div className="flex gap-2">
@@ -354,7 +326,7 @@ useEffect(() => {
               </div>
 
               {/* Monaco Editor */}
-              <div className="flex-1">
+              <div className="flex-1 min-h-0">
                 <Editor
                   height="100%"
                   language={getLanguageForMonaco(selectedLanguage)}
@@ -421,46 +393,22 @@ useEffect(() => {
               {runResult ? (
                 <div className={`alert ${runResult.success ? 'alert-success' : 'alert-error'} mb-4`}>
                   <div>
-                    {runResult.success ? (
-                      <div>
-                        <h4 className="font-bold">✅ All test cases passed!</h4>
-                        <p className="text-sm mt-2">Runtime: {runResult.runtime+" sec"}</p>
-                        <p className="text-sm">Memory: {runResult.memory+" KB"}</p>
-                        
-                        <div className="mt-4 space-y-2">
-                          {runResult.testCases.map((tc, i) => (
-                            <div key={i} className="bg-base-100 p-3 rounded text-xs">
-                              <div className="font-mono">
-                                <div><strong>Input:</strong> {tc.stdin}</div>
-                                <div><strong>Expected:</strong> {tc.expected_output}</div>
-                                <div><strong>Output:</strong> {tc.stdout}</div>
-                                <div className={'text-green-600'}>
-                                  {'✓ Passed'}
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      <div>
-                        <h4 className="font-bold">❌ Error</h4>
-                        <div className="mt-4 space-y-2">
-                          {runResult.testCases.map((tc, i) => (
-                            <div key={i} className="bg-base-100 p-3 rounded text-xs">
-                              <div className="font-mono">
-                                <div><strong>Input:</strong> {tc.stdin}</div>
-                                <div><strong>Expected:</strong> {tc.expected_output}</div>
-                                <div><strong>Output:</strong> {tc.stdout}</div>
-                                <div className={tc.status_id==3 ? 'text-green-600' : 'text-red-600'}>
-                                  {tc.status_id==3 ? '✓ Passed' : '✗ Failed'}
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
+                    <h4 className="font-bold">{runResult.success ? 'All test cases passed!' : runResult.error || 'Some test cases failed.'}</h4>
+                    {runResult.success && (
+                      <p className="text-sm mt-2">Runtime: {runResult.runtime} sec · Memory: {runResult.memory} KB</p>
                     )}
+                    <div className="mt-4 space-y-2">
+                      {runResult.testCases.map((tc, i) => (
+                        <div key={i} className="bg-base-100 p-3 rounded text-xs font-mono">
+                          <div><strong>Input:</strong> {tc.stdin}</div>
+                          <div><strong>Expected:</strong> {tc.expected_output}</div>
+                          <div><strong>Output:</strong> {tc.stdout}</div>
+                          <div className={tc.status_id === 3 ? 'text-green-600' : 'text-red-600'}>
+                            {tc.status_id === 3 ? 'Passed' : tc.compile_output || tc.stderr || tc.status?.description || 'Failed'}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -509,4 +457,21 @@ useEffect(() => {
   );
 };
 
+const problemStyles = `
+.problem-workspace { height: calc(100dvh - var(--nav-height)); display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: .75rem; padding: .75rem; background: #101b16; color: #e7efe9; color-scheme: dark; font-family: Inter,system-ui,sans-serif; --color-base-100: #18251e; --color-base-200: #213027; --color-base-300: #36493d; --color-base-content: #e7efe9; --color-primary: #cef09e; --color-primary-content: #193322; }
+.problem-panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid #36493d; border-radius: .85rem; background: #18251e; }
+.problem-tabs { display: flex; flex-shrink: 0; flex-wrap: nowrap; overflow-x: auto; padding: .45rem .65rem; gap: .25rem; border-bottom: 1px solid #36493d; background: #1d2b22; }
+.problem-tabs .tab { flex-shrink: 0; height: 2.25rem; padding-inline: .8rem; color: #afc3b4; border: 0; border-radius: .5rem; font-size: .875rem; }
+.problem-tabs .tab:hover { background: #2b3d30; }
+.problem-tabs .tab-active { background: #314936; color: #d0f59e; font-weight: 650; }
+.problem-workspace .btn { border-radius: .6rem; }
+.problem-workspace .alert { display: block; border: 1px solid #48614d; background: #233b2b; color: #d9f5df; border-radius: .75rem; }
+.problem-workspace .alert-error { border-color: #81504b; background: #382725; color: #ffe0da; }
+.problem-workspace pre { overflow-x: auto; border-radius: .6rem; }
+.problem-workspace .text-xs { font-size: .875rem; }
+.problem-workspace :focus-visible { outline: 2px solid #c7ee9c; outline-offset: 2px; }
+.problem-workspace ::-webkit-scrollbar { width: 7px; height: 7px; }
+.problem-workspace ::-webkit-scrollbar-thumb { background: #42584a; border-radius: 8px; }
+@media(max-width:48rem) { .problem-workspace { height:auto; min-height:calc(100dvh - var(--nav-height)); grid-template-columns:minmax(0,1fr); } .problem-panel { height:72dvh; min-height:28rem; } }
+`;
 export default ProblemPage;

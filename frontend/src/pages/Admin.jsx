@@ -45,7 +45,7 @@ function Admin() {
   ];
 
   return (
-    <div className="min-h-screen bg-base-200">
+    <div className="min-h-[calc(100dvh-var(--nav-height))] bg-base-200">
       <div className="container mx-auto px-4 py-8">
         {/* Header */}
         <div className="text-center mb-12">
@@ -62,8 +62,10 @@ function Admin() {
           {adminOptions.map((option) => {
             const IconComponent = option.icon;
             return (
-              <div
+              <NavLink
                 key={option.id}
+                to={option.route}
+                aria-label={option.title}
                 className="card bg-base-100 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2 cursor-pointer"
               >
                 <div className="card-body items-center text-center p-8">
@@ -83,18 +85,9 @@ function Admin() {
                   </p>
                   
                   {/* Action Button */}
-                  <div className="card-actions">
-                    <div className="card-actions">
-                    <NavLink 
-                    to={option.route}
-                   className={`btn ${option.color} btn-wide`}
-                   >
-                   {option.title}
-                   </NavLink>
-                   </div>
-                  </div>
+                  <span className={`btn ${option.color} btn-wide`}>{option.title}</span>
                 </div>
-              </div>
+              </NavLink>
             );
           })}
         </div>

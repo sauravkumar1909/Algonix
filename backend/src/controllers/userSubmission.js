@@ -62,7 +62,7 @@ const submitCode = async (req, res) => {
     return {
         source_code: finalCode,
         language_id: languageId,
-        stdin: "",
+        stdin: testcase.input,
         expected_output: testcase.output
     };
 });
@@ -193,6 +193,8 @@ const runCode = async(req,res)=>{
 
    //    Fetch the problem from database
       const problem =  await Problem.findById(problemId);
+      if (!problem) return res.status(404).json({ error: 'Problem not found.' });
+      if (!problem.visibleTestCases?.length) return res.status(400).json({ error: 'This problem has no example test cases.' });
    //    testcases(Hidden)
       if(language==='cpp')
         language='c++'
@@ -200,6 +202,7 @@ const runCode = async(req,res)=>{
    //    Judge0 code ko submit karna hai
 
    const languageId = getLanguageById(language);
+   if (!languageId) return res.status(400).json({ error: 'Unsupported language.' });
 
    const submissions = problem.visibleTestCases.map((testcase) => {
 
@@ -212,7 +215,7 @@ const runCode = async(req,res)=>{
     return {
         source_code: finalCode,
         language_id: languageId,
-        stdin: "",
+        stdin: testcase.input,
         expected_output: testcase.output
     };
 });
@@ -250,14 +253,15 @@ const runCode = async(req,res)=>{
   
    res.status(201).json({
     success:status,
-    testCases: testResult,
+    testCases: testResult.map((test, index) => ({ ...test, stdin: problem.visibleTestCases[index].input })),
     runtime,
     memory
    });
       
    }
    catch(err){
-     res.status(500).send("Internal Server Error "+ err);
+     const status = [502, 503, 504].includes(err.status) ? err.status : 500;
+     res.status(status).json({ error: status === 500 ? 'The server could not run this problem.' : err.message });
    }
 }
 
